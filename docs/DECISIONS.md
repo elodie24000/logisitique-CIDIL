@@ -75,3 +75,12 @@ Les dates renvoient à l'historique git (`git log --since=AAAA-MM-JJ`).
 - **Retour sur l'appli après l'arrière-plan** (19/11/2026) : rechargement automatique si une nouvelle version est
   en ligne (bandeau si une saisie est en cours), sinon rechargement des données de la page. La plupart des
   « ça ne marche pas » venaient d'une appli restée ouverte des heures avec une page ou une semaine périmée.
+
+## Bons de livraison et e-mails
+
+- **Secrétariat** (03/12/2026, Élodie) : `secretariat@cidil-asso.fr` reçoit **chaque** e-mail lié aux bons de
+  livraison envoyé à la gestionnaire / compta (BL « commande prête », BL signé, récap du vendredi). Tout nouvel
+  envoi de ce type doit l'inclure. Une consigne différente d'Élodie prime sur cette règle.
+- **Numéro de BL** (03/12/2026) : plus grand numéro existant + 1, jamais « nombre de BL + 1 » (supprimer une
+  commande déjà numérotée faisait redonner un numéro existant : n°29, 30, 31, 32 en double). Les doublons déjà
+  émis (n°9, 29, 30, 31, 32) n'ont pas été renumérotés : ils sont déjà partis en compta.

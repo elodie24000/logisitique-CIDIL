@@ -214,11 +214,13 @@ Deno.serve(async (req) => {
     let numeroBL = cmd.numero_bl;
     if (!numeroBL) {
       const countRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/commandes_clients?numero_bl=not.is.null&select=numero_bl`,
-        { headers: { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}`, Prefer: 'count=exact' } }
+        `${SUPABASE_URL}/rest/v1/commandes_clients?numero_bl=not.is.null&select=numero_bl&order=numero_bl.desc&limit=1`,
+        { headers: { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` } }
       );
       const existants = await countRes.json();
-      numeroBL = existants.length + 1;
+      // Plus grand numéro + 1 (et non « nombre de BL + 1 ») : supprimer une commande déjà numérotée
+      // faisait redonner un numéro existant (BL n°29, 30… en double).
+      numeroBL = (existants[0]?.numero_bl || 0) + 1;
     }
 
     const maintenant = new Date().toISOString();
