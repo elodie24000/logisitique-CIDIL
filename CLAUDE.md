@@ -120,6 +120,11 @@ explique-le simplement et transmets.
 7. Ajoute une ligne à `docs/JOURNAL.md`.
 8. Réponds en termes simples, sans jargon : ce qui n'allait pas, ce qui est corrigé, et s'il faut fermer et rouvrir l'appli.
 
+**Aucune réponse approximative** (consigne d'Élodie du 03/12) : chaque cause, chiffre, date ou nom avancé doit être
+vérifié dans les données (base, journal d'activité, code en ligne) **avant** d'être écrit. Pas de « notamment »,
+« sans doute », « probablement » pour masquer une vérification non faite : soit c'est vérifié et précis, soit tu dis
+clairement ce qui n'a pas pu être vérifié et pourquoi.
+
 Si tu ne trouves pas la cause après une recherche raisonnable, **arrête-toi** et transmets ce que tu as trouvé
 plutôt que de tenter des modifications.
 
