@@ -1663,6 +1663,7 @@ async function enterApp(role) {
     setTimeout(showInscriptionModal, 500);
   }
   afficherBoutonProbleme();
+  afficherMessagesEquipe();
   const defaultPage = NAV_CONFIG[role][0].id;
   showPage(defaultPage);
   initPage(defaultPage);
@@ -1965,6 +1966,49 @@ async function chargerEchangesProbleme(boite) {
 
 // Encadré réservé aux deux encadrantes (Atika, Amélie, décision d'Élodie du 22/11) et à Mélanie côté gestionnaire
 // (09/12). Ni livreur, ni Boutique, ni Labo. La base refuse de toute façon les signalements et messages des autres.
+// ══════ MESSAGES À L'ÉQUIPE ══════
+// Bandeau affiché à l'ouverture de l'appli tant que la personne n'a pas touché « J'ai lu » (mémorisé sur
+// son téléphone). Pour prévenir l'équipe d'un changement, puisque « Déclarer un problème » ne garde plus
+// l'historique (décision d'Élodie du 13/12). Ajouter un message = ajouter une entrée avec un nouvel id.
+const MESSAGES_EQUIPE = [
+  { id: '2026-12-13-saisie-commande', roles: ['encadrant'], titre: '📣 Message d\'Élodie : c\'est fait !',
+    texte: `Votre demande est validée : vous pouvez maintenant saisir une commande reçue par téléphone ou par mail, même en retard, après la clôture de 9h.
+
+1. Onglet <strong>Commandes</strong>, partie « Saisir une commande ».
+2. Choisissez le client dans la liste, puis <strong>« Ouvrir fiche commande »</strong>.
+3. Cochez les légumes et mettez les quantités.
+4. Choisissez le jour de livraison : <strong>tous les jours du lundi au samedi</strong> sont proposés, même déjà passés.
+5. Si la commande est pour la semaine suivante, appuyez d'abord sur <strong>« Passer à la semaine prochaine »</strong>.
+6. <strong>Valider</strong>.
+
+Plus besoin de passer par l'écran client pour ça. Pour les clients, rien ne change : ils commandent toujours avant 9h la veille.` },
+];
+function messagesEquipeNonLus() {
+  return MESSAGES_EQUIPE.filter(m => m.roles.includes(currentRole) && !(() => {
+    try { return localStorage.getItem('cidil_msg_lu_' + m.id); } catch(e) { return false; }
+  })());
+}
+function afficherMessagesEquipe() {
+  document.getElementById('bandeau-message-equipe')?.remove();
+  const m = messagesEquipeNonLus()[0];
+  if (!m) return;
+  const qui = currentRole === 'encadrant' ? quiEncadrant() : null;
+  const b = document.createElement('div');
+  b.id = 'bandeau-message-equipe';
+  b.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(20,40,28,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;';
+  b.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;margin-top:24px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;font-family:'DM Sans',sans-serif;">
+      <div style="background:linear-gradient(135deg,#40916c,#2d6a4f);color:#fff;padding:14px 18px;font-size:17px;font-weight:600;">${m.titre}</div>
+      <div style="padding:16px 18px;font-size:15px;line-height:1.5;color:var(--text);white-space:pre-line;">${qui ? 'Bonjour ' + echapperHtml(qui) + ',\n\n' : ''}${m.texte}</div>
+      <div style="padding:0 18px 18px;"><button type="button" style="width:100%;padding:14px;border:none;border-radius:12px;background:#2d6a4f;color:#fff;font:600 16px 'DM Sans',sans-serif;cursor:pointer;">J'ai lu ✓</button></div>
+    </div>`;
+  b.querySelector('button').onclick = () => {
+    try { localStorage.setItem('cidil_msg_lu_' + m.id, new Date().toISOString()); } catch(e) {}
+    b.remove();
+    afficherMessagesEquipe(); // message suivant éventuel
+  };
+  document.body.appendChild(b);
+}
+
 function afficherBoutonProbleme() {
   document.getElementById('btn-probleme')?.remove();
   if (currentRole === 'encadrant' || currentRole === 'gestionnaire') initEncadreProbleme();
@@ -1972,6 +2016,7 @@ function afficherBoutonProbleme() {
 
 function logout() {
   currentRole = null;
+  document.getElementById('bandeau-message-equipe')?.remove();
   document.getElementById('btn-probleme')?.remove();
   const badge = document.getElementById('app-role-badge');
   if (badge) { badge.onclick = null; badge.style.cursor = ''; badge.title = ''; }
