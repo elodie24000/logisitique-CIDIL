@@ -10,7 +10,7 @@ Garde-fous du correctif publié tout seul : seuls index.html, sw.js et docs/JOUR
 le JavaScript doit se compiler, et le point de sauvegarde (tag avant-signalement-…) est posé avant.
 Sinon, le correctif part sur une branche à part et Élodie décide.
 """
-import ast, json, os, re, subprocess, sys, urllib.request
+import ast, json, os, re, subprocess, sys, urllib.parse, urllib.request
 
 DEPOT = os.environ.get('GITHUB_REPOSITORY', 'elodie24000/logisitique-CIDIL')
 ISSUE = int(os.environ['ISSUE'])
@@ -73,7 +73,76 @@ def preparer():
         page += 1
     with open(os.path.join(TMP, 'conversation.md'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(lignes))
+    with open(os.path.join(TMP, 'donnees.md'), 'w', encoding='utf-8') as f:
+        f.write(donnees_lecture())
     sortie('signalement_id', m.group(1))
+
+
+# Copie en lecture seule des données utiles pour répondre aux questions (BL pas reçu, BL en double…) :
+# le Claude de dépannage n'a ni terminal ni accès à la base, il lit seulement ce fichier.
+ADRESSES_BL = ['comptable@cidil-asso.fr', 'secretariat@cidil-asso.fr', 'coordination@cidil-asso.fr']
+
+
+def donnees_lecture():
+    from datetime import date, timedelta
+    lignes = ['# Données de l\'appli (copie en lecture seule, faite au lancement)', '']
+    cle = os.environ.get('SUPABASE_SERVICE_KEY')
+    if not cle:
+        return '\n'.join(lignes + ['Données indisponibles : clé Supabase absente.'])
+    supa = {'apikey': cle, 'Authorization': 'Bearer ' + cle}
+
+    def lire(titre, chemin, colonnes):
+        lignes.extend([f'## {titre}', ''])
+        try:
+            rangs = http('GET', f'{SUPA_URL}/rest/v1/{chemin}', supa) or []
+        except Exception as e:
+            lignes.extend([f'Lecture impossible : {e}', ''])
+            return []
+        lignes.append('| ' + ' | '.join(colonnes) + ' |')
+        lignes.append('|' + '---|' * len(colonnes))
+        for r in rangs:
+            lignes.append('| ' + ' | '.join(str(r.get(c, '')).replace('|', '/').replace('\n', ' ') for c in colonnes) + ' |')
+        lignes.append('')
+        return rangs
+
+    bl = lire('Bons de livraison numérotés (commandes_clients, toutes dates)',
+              'commandes_clients?numero_bl=not.is.null&select=id,numero_bl,client_nom,client_idx,semaine,jour_livraison,livre,livre_at,created_at,total&order=numero_bl.asc,id.asc&limit=2000',
+              ['numero_bl', 'id', 'client_nom', 'client_idx', 'semaine', 'jour_livraison', 'livre', 'livre_at', 'created_at', 'total'])
+    nums = [r['numero_bl'] for r in bl if isinstance(r.get('numero_bl'), int)]
+    if nums:
+        doublons = sorted({n for n in nums if nums.count(n) > 1})
+        manquants = [n for n in range(1, max(nums) + 1) if n not in nums]
+        lignes += [f'Numéros en double : {doublons or "aucun"}',
+                   f'Numéros manquants (commande numérotée supprimée) : {manquants or "aucun"}', '']
+    depuis = (date.today() - timedelta(days=60)).isoformat()
+    lire('Journal d\'activité des 60 derniers jours (hors légumes)',
+         f'activity_log?created_at=gte.{depuis}&type=not.like.legume*&select=created_at,role,qui,type,details&order=created_at.desc&limit=500',
+         ['created_at', 'role', 'qui', 'type', 'details'])
+
+    # Historique Brevo des e-mails envoyés aux adresses de la compta (BL commande prête, BL signé, récap)
+    lignes += ['## E-mails transactionnels Brevo des 30 derniers jours (adresses compta / secrétariat / coordination)', '']
+    brevo = os.environ.get('BREVO_API_KEY')
+    if not brevo:
+        lignes += ['Historique Brevo indisponible : clé absente.', '']
+    else:
+        debut, fin = (date.today() - timedelta(days=30)).isoformat(), date.today().isoformat()
+        for adresse in ADRESSES_BL:
+            lignes += [f'### {adresse}', '']
+            try:
+                rep = http('GET', f'https://api.brevo.com/v3/smtp/statistics/events?email={urllib.parse.quote(adresse)}&startDate={debut}&endDate={fin}&limit=500&sort=desc',
+                           {'api-key': brevo, 'accept': 'application/json'}) or {}
+                evts = rep.get('events') or []
+                if not evts:
+                    lignes += ['Aucun événement renvoyé par Brevo (ou format de réponse inattendu : '
+                               + json.dumps(rep)[:300] + ').', '']
+                    continue
+                lignes += ['| date | événement | sujet | raison |', '|---|---|---|---|']
+                for e in evts:
+                    lignes.append('| ' + ' | '.join(str(e.get(k, '')).replace('|', '/') for k in ('date', 'event', 'subject', 'reason')) + ' |')
+                lignes.append('')
+            except Exception as e:
+                lignes += [f'Historique Brevo illisible pour cette adresse : {e}', '']
+    return '\n'.join(lignes)
 
 
 # ── Étape 2 : vérifier, publier, répondre ───────────────────────────────────

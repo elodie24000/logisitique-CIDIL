@@ -23,7 +23,7 @@ Tout est en **français** : textes de l'appli, commentaires, messages de commit.
 | Rôle | Onglets | Qui |
 |---|---|---|
 | `encadrant` | Légumes, Commandes, Clients | Les deux encadrantes techniques, **Atika** et **Amélie** (même PIN ; « Qui êtes-vous ? » à la 1re connexion, prénom gardé par le téléphone et enregistré dans la colonne `qui` de `activity_log` et `push_subscriptions`) |
-| `gestionnaire` | Récap, Clients, Tarifs, Commandes, Bilan | Élodie (propriétaire du projet) |
+| `gestionnaire` | Récap, Clients, Tarifs, Commandes, Bilan | Élodie (propriétaire du projet) et **Mélanie**, la comptable (même PIN, pas de « Qui êtes-vous ? » : un signalement gestionnaire = Mélanie) |
 | `livreur` | Tournée (signature, souci, mode hors réseau) | Le livreur |
 | `boutique`, `labo` | Commande interne + annonces de stock | Clients internes |
 | `client` (sans PIN) | Écran « Commander mes légumes » (`?commande`) | Clients externes |
@@ -53,8 +53,11 @@ Tables Supabase utilisées par la page : `clients`, `catalogue`, `legumes` (lég
 
 **Déclarer un problème** (section `DÉCLARER UN PROBLÈME`) : encadré sur la page Légumes des encadrantes, sous
 « Prévenir Boutique / Labo » (« Atika, décris le bug… », boutons Vocal / Envoyer / Annuler = effacer).
-**Réservé à Atika et Amélie** (décision d'Élodie du 22/11) : rien pour livreur, Boutique, Labo, gestionnaire ;
-la base (RLS) refuse tout signalement ou message dont le rôle n'est pas `encadrant` avec `qui` = Atika ou Amélie.
+**Réservé à Atika, Amélie** (décision d'Élodie du 22/11) **et Mélanie** (09/12 : encadré en bas de la page Récap
+de la gestionnaire, `qui` = Mélanie, **10 échanges par semaine**, fonction `jetons_compta_restants`) ; rien pour
+livreur, Boutique, Labo. La base (RLS) refuse tout autre signalement ou message, et ceux de Mélanie au-delà de 10.
+Le workflow donne au Claude de dépannage une copie en lecture seule des BL, du journal d'activité et des e-mails
+Brevo envoyés à la compta (`donnees.md`) pour répondre aux questions « BL pas reçu / en double ».
 le message (dicté ou écrit) va dans `signalements` (qui, rôle, page, texte, contexte technique, statut
 `nouveau` → `transmis`) ; la fonction Edge `signalement-recu` prévient Élodie par e-mail. Canal séparé des alertes équipe.
 
@@ -105,6 +108,14 @@ Si une demande permise demande aussi un changement en base (nouvelle colonne, do
 écran si elle tient seule, sinon transmets à Élodie en expliquant ce qui manque.
 Si la demande ressemble à un bug mais que la cause est un choix voulu (voir `docs/DECISIONS.md`), ne le défais pas :
 explique-le simplement et transmets.
+
+**Demande de Mélanie, la comptable** (écran gestionnaire, décision d'Élodie du 09/12 : lui donner de l'autonomie) :
+- répondre à ses questions sur un BL, un e-mail ou une commande (« je n'ai pas reçu tel BL », « reçu en double,
+  que s'est-il passé ? ») **uniquement** à partir de `donnees.md` et du code : numéros, clients, dates exacts ;
+- corriger toi-même un bug ou un affichage sur les écrans Récap, Commandes, Clients, Bilan (mêmes limites que
+  pour les encadrantes : aucune donnée, aucun prix ni tarif, aucun e-mail, aucune fonction Edge).
+Tout le reste (ajouter une adresse aux e-mails, BL à renuméroter, donnée à corriger) : explique-lui ce que tu as
+trouvé et transmets à Élodie.
 
 **Demande d'Élodie** : droits complets, dans le respect de la procédure ci-dessous.
 

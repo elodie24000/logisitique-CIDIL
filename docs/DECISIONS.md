@@ -84,3 +84,11 @@ Les dates renvoient à l'historique git (`git log --since=AAAA-MM-JJ`).
 - **Numéro de BL** (03/12/2026) : plus grand numéro existant + 1, jamais « nombre de BL + 1 » (supprimer une
   commande déjà numérotée faisait redonner un numéro existant : n°29, 30, 31, 32 en double). Les doublons déjà
   émis (n°9, 29, 30, 31, 32) n'ont pas été renumérotés : ils sont déjà partis en compta.
+
+## Claude de dépannage pour la comptable
+
+- **Mélanie, la comptable** (09/12/2026, Élodie) : même encadré « Déclarer un problème » que les encadrantes, en bas
+  de la page Récap de la gestionnaire. Pas de « Qui êtes-vous ? » ni de nouveau PIN : seule Mélanie s'en sert côté
+  gestionnaire, la secrétaire (Nathalie) non. Limite de **10 échanges par semaine** (nouveau problème ou réponse),
+  remise à 10 le lundi, car chaque échange consomme l'abonnement d'Élodie. Le Claude lit une copie en lecture
+  seule des BL, du journal et des e-mails Brevo de la compta pour répondre avec des faits.
