@@ -2792,6 +2792,10 @@ function openOrderModal(idxOverride) {
   const jour = (commandesSemaineSaisie()[idx]||{})._jour || '';
   document.getElementById('mo-jour-titre').textContent = cli.cat === 'Interne' ? 'Jour de réassort souhaité' : 'Jour de livraison';
   let joursDispo = joursDisponiblesPourClient(cli);
+  // Encadrantes : saisie d'une commande reçue par téléphone / mail, parfois après la clôture de 9h
+  // (ex : reçue mardi pour jeudi, saisie mercredi). Tous les jours du lundi au samedi, même passés
+  // (demande d'Atika pour Mélanie du 04/12, validée par Élodie le 13/12). Clients : clôture inchangée.
+  if (currentRole === 'encadrant') joursDispo = JOURS_INTERNE;
   // Garde le jour déjà choisi visible même si son délai vient de fermer (pour ne pas perdre l'info existante)
   if (jour && !joursDispo.some(([v]) => v === jour)) {
     const orig = joursPourClient(cli).find(([v]) => v === jour);
@@ -2799,6 +2803,14 @@ function openOrderModal(idxOverride) {
   }
   renderJourOptions('mo-jour-options', 'mo-livraison', joursDispo, 'moJourChange', jour);
   preparerCommentaire('mo', cli, (commandesSemaineSaisie()[idx]||{})._commentaire);
+  // Tous les jours étant proposés, les encadrantes gardent le bouton pour passer à la semaine de commande
+  // suivante (sinon, avant vendredi 14h, la fiche resterait sur la semaine en cours).
+  const sa = semaineCommandeActive();
+  const semActive = [sa.getFullYear(), String(sa.getMonth()+1).padStart(2,'0'), String(sa.getDate()).padStart(2,'0')].join('-');
+  if (currentRole === 'encadrant' && state.semaine && state.semaine < semActive) {
+    document.getElementById('mo-jour-options').insertAdjacentHTML('beforeend',
+      `<button type="button" class="co-adjust-btn" style="width:100%;margin-top:6px;" onclick="moCommanderSemaineSuivante(${idx})">→ Passer à la semaine prochaine</button>`);
+  }
   if (!joursDispo.length) {
     // La semaine affichée dans le tableau de bord (state.semaine) est fermée aux commandes pour ce
     // client (ex : jeudi après-midi, une fois les créneaux mardi/jeudi passés) : sans action, l'encadrant
