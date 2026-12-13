@@ -1903,8 +1903,16 @@ async function chargerEchangesProbleme(boite) {
         <div style="font-size:14px;line-height:1.45;white-space:pre-wrap;color:var(--text);">${echapperHtml(texte)}</div>
       </div>
     </div>`;
-  zone.innerHTML = `<div style="font-size:12px;font-weight:500;color:var(--tm);margin:16px 0 2px;border-top:1px solid var(--bd);padding-top:12px;">Tes derniers échanges</div>` +
-    sigs.map((sig, i) => {
+  // Mélanie (gestionnaire) : encadré vierge à l'ouverture. Seul l'échange en cours reste affiché (Claude cherche
+  // encore, ou dernier message de moins de 24 h) ; les anciens sont rangés derrière « Voir mes anciens échanges ».
+  const enCours = (sig) => {
+    const fil = msgs.filter(m => m.signalement_id === sig.id);
+    const dernier = fil.length ? fil[fil.length - 1] : null;
+    const quand = new Date(dernier ? dernier.created_at : sig.created_at).getTime();
+    return (!!sig.github_issue && (!dernier || dernier.auteur !== 'Claude')) || Date.now() - quand < 24 * 3600 * 1000;
+  };
+  const rangerAnciens = currentRole === 'gestionnaire';
+  const carte = (sig, i) => {
       const fil = msgs.filter(m => m.signalement_id === sig.id);
       const dernier = fil.length ? fil[fil.length - 1] : null;
       const claudeAttendu = !!sig.github_issue && (!dernier || dernier.auteur !== 'Claude');
@@ -1925,7 +1933,13 @@ async function chargerEchangesProbleme(boite) {
           <button type="button" class="pb-repondre" data-sig="${sig.id}" style="padding:10px 14px;border:none;border-radius:10px;background:#2d6a4f;color:#fff;font:500 14px 'DM Sans',sans-serif;cursor:pointer;">Répondre</button>
         </div>` : ''}
       </div>`;
-    }).join('');
+    };
+  const visibles = sigs.filter((sig, i) => !rangerAnciens || (i === 0 && enCours(sig)));
+  const anciens = sigs.filter(sig => !visibles.includes(sig));
+  zone.innerHTML = (visibles.length ? `<div style="font-size:12px;font-weight:500;color:var(--tm);margin:16px 0 2px;border-top:1px solid var(--bd);padding-top:12px;">${rangerAnciens ? 'Échange en cours' : 'Tes derniers échanges'}</div>` +
+      visibles.map(sig => carte(sig, sigs.indexOf(sig))).join('') : '') +
+    (anciens.length ? `<details style="margin-top:14px;"><summary style="font-size:12px;color:var(--tl);cursor:pointer;">Voir mes anciens échanges (${anciens.length})</summary>` +
+      anciens.map(sig => carte(sig, sigs.indexOf(sig))).join('') + `</details>` : '');
   zone.querySelectorAll('.pb-repondre').forEach(b => b.onclick = async () => {
     const champ = zone.querySelector(`.pb-reponse[data-sig="${b.dataset.sig}"]`);
     const texte = (champ.value || '').trim();
