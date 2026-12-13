@@ -1911,7 +1911,10 @@ async function chargerEchangesProbleme(boite) {
     const quand = new Date(dernier ? dernier.created_at : sig.created_at).getTime();
     return (!!sig.github_issue && (!dernier || dernier.auteur !== 'Claude')) || Date.now() - quand < 24 * 3600 * 1000;
   };
-  const rangerAnciens = currentRole === 'gestionnaire';
+  // Atika / Amélie (13/12, décision d'Élodie) : même encadré vierge, mais sans le lien vers les anciens échanges
+  // (Élodie garde tout l'historique de son côté : e-mails, fiches GitHub, base).
+  const rangerAnciens = currentRole === 'gestionnaire' || currentRole === 'encadrant';
+  const montrerAnciens = currentRole === 'gestionnaire';
   const carte = (sig, i) => {
       const fil = msgs.filter(m => m.signalement_id === sig.id);
       const dernier = fil.length ? fil[fil.length - 1] : null;
@@ -1936,9 +1939,9 @@ async function chargerEchangesProbleme(boite) {
     };
   const visibles = sigs.filter((sig, i) => !rangerAnciens || (i === 0 && enCours(sig)));
   const anciens = sigs.filter(sig => !visibles.includes(sig));
-  zone.innerHTML = (visibles.length ? `<div style="font-size:12px;font-weight:500;color:var(--tm);margin:16px 0 2px;border-top:1px solid var(--bd);padding-top:12px;">${rangerAnciens ? 'Échange en cours' : 'Tes derniers échanges'}</div>` +
+  zone.innerHTML = (visibles.length ? `<div style="font-size:12px;font-weight:500;color:var(--tm);margin:16px 0 2px;border-top:1px solid var(--bd);padding-top:12px;">${rangerAnciens ? 'Ta demande en cours' : 'Tes derniers échanges'}</div>` +
       visibles.map(sig => carte(sig, sigs.indexOf(sig))).join('') : '') +
-    (anciens.length ? `<details style="margin-top:14px;"><summary style="font-size:12px;color:var(--tl);cursor:pointer;">Voir mes anciens échanges (${anciens.length})</summary>` +
+    (montrerAnciens && anciens.length ? `<details style="margin-top:14px;"><summary style="font-size:12px;color:var(--tl);cursor:pointer;">Voir mes anciens échanges (${anciens.length})</summary>` +
       anciens.map(sig => carte(sig, sigs.indexOf(sig))).join('') + `</details>` : '');
   zone.querySelectorAll('.pb-repondre').forEach(b => b.onclick = async () => {
     const champ = zone.querySelector(`.pb-reponse[data-sig="${b.dataset.sig}"]`);

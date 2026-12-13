@@ -66,8 +66,8 @@ le message (dicté ou écrit) va dans `signalements` (qui, rôle, page, texte, c
 le workflow `.github/workflows/claude-signalement.yml` lance Claude (abonnement Pro d'Élodie, secret
 `CLAUDE_CODE_OAUTH_TOKEN`) qui ne peut modifier que `index.html`, `sw.js`, `docs/JOURNAL.md`, sans terminal ;
 `scripts/signalement_conversation.py` pose un tag `avant-signalement-…`, vérifie que le JS compile, publie sur
-`main` (sinon branche `signalement-N` pour Élodie), écrit la réponse de Claude dans l'encadré (« Tes derniers
-échanges ») et envoie le récap par e-mail à Élodie. Statuts : transmis → corrige | repondu | pour_elodie.
+`main` (sinon branche `signalement-N` pour Élodie), écrit la réponse de Claude dans l'encadré (« Ta demande en cours » :
+seulement l'échange en cours ; anciens échanges masqués pour Atika/Amélie, rangés derrière un lien pour Mélanie) et envoie le récap par e-mail à Élodie. Statuts : transmis → corrige | repondu | pour_elodie.
 
 ## Règles métier à ne JAMAIS changer sans l'accord explicite d'Élodie
 
