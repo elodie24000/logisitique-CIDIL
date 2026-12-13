@@ -1972,7 +1972,9 @@ async function chargerEchangesProbleme(boite) {
 // l'historique (décision d'Élodie du 13/12). Ajouter un message = ajouter une entrée avec un nouvel id.
 const MESSAGES_EQUIPE = [
   { id: '2026-12-13-saisie-commande', roles: ['encadrant'], titre: '📣 Message d\'Élodie : c\'est fait !',
-    texte: `Votre demande est validée : vous pouvez maintenant saisir une commande reçue par téléphone ou par mail, même en retard, après la clôture de 9h.
+    texte: `Salut,
+
+La dernière demande est validée. Vous pouvez maintenant saisir une commande reçue par téléphone ou par mail, même en retard, après la clôture de 9h.
 
 1. Onglet <strong>Commandes</strong>, partie « Saisir une commande ».
 2. Choisissez le client dans la liste, puis <strong>« Ouvrir fiche commande »</strong>.
@@ -1992,13 +1994,12 @@ function afficherMessagesEquipe() {
   document.getElementById('bandeau-message-equipe')?.remove();
   const m = messagesEquipeNonLus()[0];
   if (!m) return;
-  const qui = currentRole === 'encadrant' ? quiEncadrant() : null;
   const b = document.createElement('div');
   b.id = 'bandeau-message-equipe';
   b.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(20,40,28,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;';
   b.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;margin-top:24px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;font-family:'DM Sans',sans-serif;">
       <div style="background:linear-gradient(135deg,#40916c,#2d6a4f);color:#fff;padding:14px 18px;font-size:17px;font-weight:600;">${m.titre}</div>
-      <div style="padding:16px 18px;font-size:15px;line-height:1.5;color:var(--text);white-space:pre-line;">${qui ? 'Bonjour ' + echapperHtml(qui) + ',\n\n' : ''}${m.texte}</div>
+      <div style="padding:16px 18px;font-size:15px;line-height:1.5;color:var(--text);white-space:pre-line;">${m.texte}</div>
       <div style="padding:0 18px 18px;"><button type="button" style="width:100%;padding:14px;border:none;border-radius:12px;background:#2d6a4f;color:#fff;font:600 16px 'DM Sans',sans-serif;cursor:pointer;">J'ai lu ✓</button></div>
     </div>`;
   b.querySelector('button').onclick = () => {
