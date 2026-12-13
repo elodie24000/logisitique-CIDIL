@@ -92,3 +92,8 @@ Les dates renvoient à l'historique git (`git log --since=AAAA-MM-JJ`).
   gestionnaire, la secrétaire (Nathalie) non. Limite de **10 échanges par semaine** (nouveau problème ou réponse),
   remise à 10 le lundi, car chaque échange consomme l'abonnement d'Élodie. Le Claude lit une copie en lecture
   seule des BL, du journal et des e-mails Brevo de la compta pour répondre avec des faits.
+- **Jeton GitHub du circuit de dépannage** (constaté le 13/12/2026) : jeton fine-grained « CIDIL signalements »
+  (secret Supabase `CIDIL_GITHUB_TOKEN`), dépôt logisitique-CIDIL seul, droits : métadonnées en lecture, issues en
+  lecture/écriture. **Expire le 20/02/2027** : le régénérer avant (github.com › Settings › Developer settings ›
+  Fine-grained tokens) et remplacer la valeur dans Supabase › Edge Functions › Secrets, sinon plus aucun
+  signalement n'ouvre de fiche GitHub.
