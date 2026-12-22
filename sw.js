@@ -1,4 +1,4 @@
-const CACHE = 'cidil-v99'
+const CACHE = 'cidil-v100'
 const ASSETS = [
   '/logisitique-CIDIL/',
   '/logisitique-CIDIL/index.html',

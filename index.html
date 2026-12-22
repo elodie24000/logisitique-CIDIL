@@ -3918,6 +3918,30 @@ function pushSupporte() {
 }
 
 // Affiche le bandeau si le push est possible et pas encore activé
+// Notifications clients : les téléphones inscrits avant le changement de clé du 23/09/2026 ne recevaient
+// plus rien (inscription liée à l'ancienne clé). À l'ouverture de l'écran de commande, si le client a déjà
+// autorisé les notifications, son inscription est renouvelée en silence avec la clé actuelle (22/12/2026).
+async function renouvelerAbonnementClient() {
+  try {
+    if (!pushSupporte() || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      const cleSub = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey)));
+      const cleApp = btoa(String.fromCharCode(...urlB64ToUint8(VAPID_PUBLIC)));
+      if (cleSub === cleApp) return;
+    } else if (sub) return;
+    if (sub) {
+      await fetch(`${SUPA_URL}/rest/v1/push_subscriptions?subscription=eq.${encodeURIComponent(JSON.stringify(sub))}`, {
+        method: 'DELETE', headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+      }).catch(() => {});
+      await sub.unsubscribe();
+    }
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC) });
+    await sbPost('push_subscriptions', { subscription: JSON.stringify(sub), client_id: null, role: null });
+  } catch(e) { console.error('renouvelerAbonnementClient', e); }
+}
+
 function majBannierePush() {
   const b = document.getElementById('push-banner');
   if (!b) return;
@@ -4393,6 +4417,7 @@ async function initCommandeClient() {
   document.getElementById('screen-commande-client').style.display = 'block';
   await Promise.all([loadClients(), chargerFamillesLegumes(), chargerFermetures()]);
   majBandeauFermeture();
+  renouvelerAbonnementClient();
   _cmdClientIdx = null;
   // Réafficher les blocs par défaut (au cas où un client interne les aurait masqués)
   const sw = document.querySelector('.cmd-select-wrap');
