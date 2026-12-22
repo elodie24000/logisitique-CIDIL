@@ -844,6 +844,9 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-size:15px;background
       <!-- Déclarer un problème (encadrantes) : rempli par initEncadreProbleme() -->
       <div class="add-form" id="probleme-carte" style="margin-bottom:20px;"></div>
 
+      <!-- Prévenir tous les clients (encadrantes) : rempli par initMessageClients() -->
+      <div class="add-form" id="message-clients-carte" style="margin-bottom:20px;"></div>
+
       <!-- Liste de la semaine EN PREMIER -->
       <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
         <span>Légumes cette semaine</span>
@@ -1230,6 +1233,7 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-size:15px;background
       <img src="logo-transparent.png" alt="CIDIL"/>
     </div>
     <div class="cmd-hero-sub">Passez votre commande de la semaine</div>
+    <div id="cmd-fermeture" style="display:none;background:#fff4e0;border:2px solid #e9a03a;color:#7a4a00;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:500;line-height:1.45;"></div>
     <div class="cmd-week-tag" id="cmd-week-tag"></div>
   </div>
   <div class="cmd-body">
@@ -1389,7 +1393,116 @@ function joursImposes(c) {
 
 // Retire les jours dont la commande est fermée : mardi ferme le lundi 9h, mercredi le mardi 9h, jeudi le mercredi 9h
 // (pas de délai pour Boutique/Labo, ni pour les clients marqués "sans_delai")
+// ══════ PRÉVENIR TOUS LES CLIENTS (encadrantes) ══════
+// Atika et Amélie écrivent un message : il part par e-mail à chaque client qui a une adresse, et en
+// notification sur les téléphones des clients abonnés (fonction Edge message-clients, table messages_clients).
+// La base n'accepte que Atika / Amélie, et 5 messages au plus sur 7 jours. Décision d'Élodie du 22/12/2026.
+function initMessageClients() {
+  const boite = document.getElementById('message-clients-carte');
+  if (!boite) return;
+  if (currentRole !== 'encadrant') { boite.style.display = 'none'; return; }
+  boite.style.display = '';
+  const nb = clients.filter(c => c.cat !== 'Interne' && /\S+@\S+\.\S+/.test(c.email || '')).length;
+  if (!boite.dataset.pret) {
+    boite.innerHTML = `<div class="add-form-title" style="display:flex;align-items:center;gap:8px;">✉️ Prévenir tous les clients</div>
+      <div style="font-size:13px;color:var(--tm);margin:8px 0 10px;">Le message part <b>par e-mail</b> à chaque client (<span class="mc-nb"></span> adresses) et <b>en notification</b> sur les téléphones des clients abonnés. Ex. : fermeture, changement de jour de livraison, nouveau légume.</div>
+      <input class="finput mc-sujet" maxlength="150" placeholder="Objet (ex. : Fermeture de fin d'année)" style="width:100%;margin-bottom:8px;font-family:'DM Sans',sans-serif;">
+      <textarea class="finput mc-texte" maxlength="3000" placeholder="Votre message aux clients…" style="width:100%;min-height:110px;resize:vertical;font-family:'DM Sans',sans-serif;"></textarea>
+      <div class="mc-erreur" style="color:#b23b3b;font-size:13px;margin-top:6px;"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button type="button" class="mc-envoyer" style="flex:2;padding:13px 10px;border:none;border-radius:12px;background:linear-gradient(135deg,#40916c,#2d6a4f);color:#fff;font:500 15px 'DM Sans',sans-serif;cursor:pointer;">Envoyer à tous les clients</button>
+        <button type="button" class="mc-annuler" style="flex:1;padding:13px 10px;border:none;border-radius:12px;background:#eef2ef;color:var(--tm);font:500 15px 'DM Sans',sans-serif;cursor:pointer;">Annuler</button>
+      </div>
+      <div class="mc-historique" style="margin-top:12px;"></div>`;
+    const sujet = boite.querySelector('.mc-sujet'), texte = boite.querySelector('.mc-texte'), err = boite.querySelector('.mc-erreur');
+    boite.querySelector('.mc-annuler').onclick = () => { sujet.value = ''; texte.value = ''; err.textContent = ''; };
+    boite.querySelector('.mc-envoyer').onclick = async ev => {
+      err.textContent = '';
+      const s = sujet.value.trim(), t = texte.value.trim();
+      if (s.length < 3) { err.textContent = 'Écris un objet.'; sujet.focus(); return; }
+      if (t.length < 10) { err.textContent = 'Écris le message.'; texte.focus(); return; }
+      const qui = quiEncadrant();
+      if (!qui) { err.textContent = 'Choisis d\'abord qui tu es (touche ton prénom en haut).'; return; }
+      if (!confirm(`Envoyer ce message à tous les clients ?\n\n« ${s} »\n\nIl partira tout de suite par e-mail (${boite.querySelector('.mc-nb').textContent} adresses) et en notification. On ne peut pas l'annuler.`)) return;
+      const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Envoi…';
+      try {
+        await sbPost('messages_clients', { auteur: qui, sujet: s, texte: t });
+        sujet.value = ''; texte.value = '';
+        showToast('✅ Message envoyé aux clients');
+        setTimeout(() => chargerHistoriqueMessagesClients(boite), 4000);
+      } catch(e) {
+        console.error('message clients', e);
+        err.textContent = /row-level security/i.test(String(e)) ? 'Envoi refusé : 5 messages au plus par semaine. Demande à Élodie si besoin.' : 'L\'envoi a échoué, réessaie dans un instant.';
+      }
+      btn.disabled = false; btn.textContent = 'Envoyer à tous les clients';
+    };
+    boite.dataset.pret = '1';
+  }
+  boite.querySelector('.mc-nb').textContent = nb;
+  chargerHistoriqueMessagesClients(boite);
+}
+async function chargerHistoriqueMessagesClients(boite) {
+  const zone = boite.querySelector('.mc-historique');
+  try {
+    const rows = await sbGet('messages_clients', 'select=created_at,envoyer_a,auteur,sujet,statut,nb_emails,nb_push&order=created_at.desc&limit=4');
+    if (!rows.length) { zone.innerHTML = ''; return; }
+    const etat = r => r.statut === 'envoye' ? `✅ envoyé (${r.nb_emails ?? 0} e-mails, ${r.nb_push ?? 0} notif.)`
+      : r.statut === 'echec' ? '⚠️ échec, Élodie est prévenue'
+      : new Date(r.envoyer_a) > new Date() ? '🕒 prévu le ' + new Date(r.envoyer_a).toLocaleString('fr-FR', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'})
+      : '⏳ en cours d\'envoi';
+    zone.innerHTML = '<div style="font-size:12px;font-weight:500;color:var(--tm);border-top:1px solid var(--bd);padding-top:10px;">Derniers messages aux clients</div>' +
+      rows.map(r => `<div style="font-size:13px;margin-top:6px;"><b>${echapperHtml(r.sujet)}</b><br><span style="color:var(--tl);font-size:12px;">${echapperHtml(r.auteur)} · ${heureRelative(r.created_at)} · ${etat(r)}</span></div>`).join('');
+  } catch(e) { console.error('historique messages clients', e); }
+}
+
+// ══════ FERMETURES (vacances) ══════
+// Table fermetures : aucun jour de livraison entre debut_livraison et fin_livraison (la base refuse aussi
+// ces commandes). Côté client, avant commandes_reouvrent_a, aucun jour après la fermeture non plus
+// (les commandes rouvrent à cette heure-là). Les encadrantes peuvent, elles, saisir à l'avance une commande
+// pour après la fermeture. Fermeture de Noël 2026 : du ven. 25/12 au lun. 4/01, réouverture sam. 2/01 10h.
+let fermetures = [];
+async function chargerFermetures() {
+  try { fermetures = await sbGet('fermetures', 'select=*&order=debut_livraison.asc'); } catch(e) { console.error('fermetures', e); }
+}
+function dateDuJour(semaine, val) {
+  const d = new Date(semaine + 'T00:00:00');
+  d.setDate(d.getDate() + Math.max(0, JOURS_ORDRE.indexOf(val)));
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+}
+function fermetureDuJour(jourIso) {
+  return fermetures.find(f => jourIso >= f.debut_livraison && jourIso <= f.fin_livraison) || null;
+}
+// Fermeture dont on doit prévenir le client (avant la réouverture des commandes)
+function fermetureAnnoncee() {
+  const now = new Date();
+  return fermetures.find(f => now < new Date(f.commandes_reouvrent_a)) || null;
+}
+function sansJoursFermes(jours, coteClient) {
+  if (!fermetures.length || !state.semaine) return jours;
+  const now = new Date();
+  return jours.filter(([val]) => {
+    const j = dateDuJour(state.semaine, val);
+    if (fermetureDuJour(j)) return false;
+    if (coteClient && fermetures.some(f => j > f.fin_livraison && now < new Date(f.commandes_reouvrent_a))) return false;
+    return true;
+  });
+}
+function messageAucunJour() {
+  const f = fermetureAnnoncee();
+  return f ? '🎄 ' + f.message : 'Commandes fermées pour cette semaine — revenez la semaine prochaine';
+}
+function majBandeauFermeture() {
+  const el = document.getElementById('cmd-fermeture');
+  if (!el) return;
+  const f = fermetureAnnoncee();
+  el.style.display = f ? '' : 'none';
+  if (f) el.textContent = '🎄 ' + f.message;
+}
+
 function joursDisponiblesPourClient(c) {
+  return sansJoursFermes(joursDisponiblesHorsFermeture(c), !currentRole);
+}
+function joursDisponiblesHorsFermeture(c) {
   const tousJours = joursPourClient(c);
   if (c && (c.cat === 'Interne' || c.sans_delai)) return tousJours;
   if (!state.semaine) return tousJours;
@@ -1657,7 +1770,7 @@ async function enterApp(role) {
     afficherQuiEncadrant();
   }
   buildNav(role);
-  await Promise.all([loadClients(), chargerFamillesLegumes()]);
+  await Promise.all([loadClients(), chargerFamillesLegumes(), chargerFermetures()]);
   populateClientSel();
   if (role === 'encadrant' || role === 'gestionnaire') {
     setTimeout(showInscriptionModal, 500);
@@ -2053,7 +2166,7 @@ function showPage(id) {
 
 function initPage(id) {
   if (id==='tournee') { loadVeggies().then(()=>loadCommandes()).then(()=>renderTournee()); }
-  if (id==='legumes') { loadCatalogue(); loadVeggies(); majBannierePushEncadrant(); verifierAbonnementEquipe().then(majBannierePushEncadrant); }
+  if (id==='legumes') { loadCatalogue(); loadVeggies(); majBannierePushEncadrant(); verifierAbonnementEquipe().then(majBannierePushEncadrant); initMessageClients(); }
   if (id==='commandes') {
     const saisie = document.getElementById('cmd-saisie-wrap');
     if (saisie) saisie.style.display = currentRole === 'gestionnaire' ? 'none' : '';
@@ -2841,7 +2954,7 @@ function openOrderModal(idxOverride) {
   // Encadrantes : saisie d'une commande reçue par téléphone / mail, parfois après la clôture de 9h
   // (ex : reçue mardi pour jeudi, saisie mercredi). Tous les jours du lundi au samedi, même passés
   // (demande d'Atika pour Mélanie du 04/12, validée par Élodie le 13/12). Clients : clôture inchangée.
-  if (currentRole === 'encadrant') joursDispo = JOURS_INTERNE;
+  if (currentRole === 'encadrant') joursDispo = sansJoursFermes(JOURS_INTERNE, false);
   // Garde le jour déjà choisi visible même si son délai vient de fermer (pour ne pas perdre l'info existante)
   if (jour && !joursDispo.some(([v]) => v === jour)) {
     const orig = joursPourClient(cli).find(([v]) => v === jour);
@@ -3518,7 +3631,8 @@ const ACTIVITY_LABELS = {
   inscription_client: 'Nouvelle inscription', legume_ajout: 'Légumes publiés', legume_suppression: 'Légume retiré',
   commande_creee: 'Commande créée', commande_modifiee: 'Commande modifiée', commande_annulee: 'Commande annulée',
   commandes_effacees: 'Commandes effacées', livraison_maj: 'Statut livraison',
-  client_ajoute: 'Client ajouté', client_modifie: 'Client modifié', client_supprime: 'Client supprimé'
+  client_ajoute: 'Client ajouté', client_modifie: 'Client modifié', client_supprime: 'Client supprimé',
+  message_clients: 'Message aux clients'
 };
 
 function heureRelative(iso) {
@@ -3804,6 +3918,30 @@ function pushSupporte() {
 }
 
 // Affiche le bandeau si le push est possible et pas encore activé
+// Notifications clients : les téléphones inscrits avant le changement de clé du 23/09/2026 ne recevaient
+// plus rien (inscription liée à l'ancienne clé). À l'ouverture de l'écran de commande, si le client a déjà
+// autorisé les notifications, son inscription est renouvelée en silence avec la clé actuelle (22/12/2026).
+async function renouvelerAbonnementClient() {
+  try {
+    if (!pushSupporte() || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey) {
+      const cleSub = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey)));
+      const cleApp = btoa(String.fromCharCode(...urlB64ToUint8(VAPID_PUBLIC)));
+      if (cleSub === cleApp) return;
+    } else if (sub) return;
+    if (sub) {
+      await fetch(`${SUPA_URL}/rest/v1/push_subscriptions?subscription=eq.${encodeURIComponent(JSON.stringify(sub))}`, {
+        method: 'DELETE', headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+      }).catch(() => {});
+      await sub.unsubscribe();
+    }
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC) });
+    await sbPost('push_subscriptions', { subscription: JSON.stringify(sub), client_id: null, role: null });
+  } catch(e) { console.error('renouvelerAbonnementClient', e); }
+}
+
 function majBannierePush() {
   const b = document.getElementById('push-banner');
   if (!b) return;
@@ -4074,7 +4212,7 @@ function cmdSelectClient(idx) {
   afficherJourImpose(cli);
   renderJourOptions('cmd-jour-options', 'livraison', joursDispo, 'cmdJourChange', null);
   if (!joursDispo.length) {
-    document.getElementById('cmd-jour-options').innerHTML = '<div class="empty-msg" style="margin:0;">Commandes fermées pour cette semaine — revenez la semaine prochaine</div>';
+    document.getElementById('cmd-jour-options').innerHTML = '<div class="empty-msg" style="margin:0;">' + echapperHtml(messageAucunJour()) + '</div>';
   }
   updateCmdTotal();
 }
@@ -4137,7 +4275,7 @@ function rafraichirSemaineCommandeClient() {
   const joursDispo = joursDisponiblesPourClient(cli);
   renderJourOptions('cmd-jour-options', 'livraison', joursDispo, 'cmdJourChange', joursDispo.some(([v]) => v === jourActuel) ? jourActuel : null);
   if (!joursDispo.length) {
-    document.getElementById('cmd-jour-options').innerHTML = '<div class="empty-msg" style="margin:0;">Commandes fermées pour cette semaine — revenez la semaine prochaine</div>';
+    document.getElementById('cmd-jour-options').innerHTML = '<div class="empty-msg" style="margin:0;">' + echapperHtml(messageAucunJour()) + '</div>';
   }
 }
 
@@ -4277,7 +4415,9 @@ async function repondreAnnonce(annonceId, repondant, reponse, jour) {
 
 async function initCommandeClient() {
   document.getElementById('screen-commande-client').style.display = 'block';
-  await Promise.all([loadClients(), chargerFamillesLegumes()]);
+  await Promise.all([loadClients(), chargerFamillesLegumes(), chargerFermetures()]);
+  majBandeauFermeture();
+  renouvelerAbonnementClient();
   _cmdClientIdx = null;
   // Réafficher les blocs par défaut (au cas où un client interne les aurait masqués)
   const sw = document.querySelector('.cmd-select-wrap');

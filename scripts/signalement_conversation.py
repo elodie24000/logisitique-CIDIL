@@ -161,16 +161,17 @@ new vm.Script(fs.readFileSync('sw.js', 'utf8'), { filename: 'sw.js' });
 
 
 def destinataire_elodie():
-    """Adresse d'Élodie, reprise de la liste déjà utilisée pour le récap du vendredi."""
-    src = open('scripts/send_email_gestionnaire_vendredi.py', encoding='utf-8').read()
-    arbre = ast.parse(src)
-    for n in arbre.body:
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'DESTINATAIRES':
-            for d in ast.literal_eval(n.value):
-                if 'gestionnaire' in d.get('name', '').lower():
-                    return d
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'EXPEDITEUR_EMAIL':
-            EXPEDITEUR['email'] = ast.literal_eval(n.value)
+    """Adresse d'Élodie (créatrice de l'appli) : celle qui reçoit déjà les alertes de scripts/verifier_site.py.
+    L'expéditeur est repris du récap du vendredi (Élodie n'est plus destinataire de ce récap depuis le 13/12)."""
+    for fichier, cible in (('scripts/send_email_gestionnaire_vendredi.py', 'EXPEDITEUR_EMAIL'),
+                           ('scripts/verifier_site.py', 'DESTINATAIRE')):
+        for n in ast.parse(open(fichier, encoding='utf-8').read()).body:
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == cible:
+                valeur = ast.literal_eval(n.value)
+                if cible == 'EXPEDITEUR_EMAIL':
+                    EXPEDITEUR['email'] = valeur
+                else:
+                    return valeur
     return None
 
 

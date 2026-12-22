@@ -24,7 +24,6 @@ DESTINATAIRES = [
     {'email': 'comptable@cidil-asso.fr', 'name': 'Comptable CIDIL'},
     {'email': 'coordination@cidil-asso.fr', 'name': 'Coordination CIDIL'},
     {'email': 'secretariat@cidil-asso.fr', 'name': 'Secrétariat CIDIL'},
-    {'email': 'plassin.elodie24@gmail.com', 'name': 'Elodie (gestionnaire)'},
 ]
 LIEN_APP = 'https://elodie24000.github.io/logisitique-CIDIL/'
 

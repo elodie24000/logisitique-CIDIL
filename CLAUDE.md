@@ -23,10 +23,13 @@ Tout est en **français** : textes de l'appli, commentaires, messages de commit.
 | Rôle | Onglets | Qui |
 |---|---|---|
 | `encadrant` | Légumes, Commandes, Clients | Les deux encadrantes techniques, **Atika** et **Amélie** (même PIN ; « Qui êtes-vous ? » à la 1re connexion, prénom gardé par le téléphone et enregistré dans la colonne `qui` de `activity_log` et `push_subscriptions`) |
-| `gestionnaire` | Récap, Clients, Tarifs, Commandes, Bilan | Élodie (propriétaire du projet) et **Mélanie**, la comptable (même PIN, pas de « Qui êtes-vous ? » : un signalement gestionnaire = Mélanie) |
+| `gestionnaire` | Récap, Clients, Tarifs, Commandes, Bilan | **Mélanie**, la comptable, seule utilisatrice (pas de « Qui êtes-vous ? » : un signalement gestionnaire = Mélanie) |
 | `livreur` | Tournée (signature, souci, mode hors réseau) | Le livreur |
 | `boutique`, `labo` | Commande interne + annonces de stock | Clients internes |
 | `client` (sans PIN) | Écran « Commander mes légumes » (`?commande`) | Clients externes |
+
+**Élodie** est la créatrice de l'application : elle n'a **aucun rôle** dedans (ni gestionnaire, ni encadrante,
+ni livreur). Ne déduis jamais qui fait quoi au CIDIL : en cas de doute sur une personne ou un rôle, demande à Élodie.
 
 ## Carte des fichiers
 
@@ -60,6 +63,19 @@ Le workflow donne au Claude de dépannage une copie en lecture seule des BL, du 
 Brevo envoyés à la compta (`donnees.md`) pour répondre aux questions « BL pas reçu / en double ».
 le message (dicté ou écrit) va dans `signalements` (qui, rôle, page, texte, contexte technique, statut
 `nouveau` → `transmis`) ; la fonction Edge `signalement-recu` prévient Élodie par e-mail. Canal séparé des alertes équipe.
+
+**Prévenir tous les clients** (section `PRÉVENIR TOUS LES CLIENTS`, décision d'Élodie du 22/12/2026) : encadré sur la
+page Légumes des encadrantes. Atika ou Amélie écrivent un objet et un message → table `messages_clients` → fonction Edge
+`message-clients` : un e-mail par client (externes avec adresse) + notification aux téléphones clients (`role` vide).
+RLS : seules Atika/Amélie, envoi immédiat, 5 messages max sur 7 jours. Messages programmés (`envoyer_a` futur) :
+envoyés par pg_cron (`messages-clients-programmes`, toutes les 10 min) ; `preparer_semaine` recopie la dernière liste
+de légumes si la semaine n'en a pas.
+
+**Fermetures** (table `fermetures`, section `FERMETURES`) : aucun jour de livraison entre `debut_livraison` et
+`fin_livraison` (filtré dans l'appli + refusé en base par le trigger `refuser_commande_pendant_fermeture`) ; côté client,
+rien après la fermeture avant `commandes_reouvrent_a` ; bandeau orange sur l'écran client ; rappels automatiques
+(cron `rappels-clients`) suspendus entre `pause_rappels_debut` et `pause_rappels_fin`. Noël 2026 : pas de livraison du
+25/12 au 4/01 (jeudi 24 au matin livré), réouverture des commandes sam. 2/01 10h, premières livraisons mar. 5/01.
 
 **Claude de dépannage** (circuit complet) : la fonction Edge `signalement-github` ouvre une fiche GitHub (repère
 `<!-- signalement-app id=N -->`) et y recopie chaque réponse de l'équipe (table `signalement_messages`) ;
