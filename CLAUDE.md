@@ -64,12 +64,13 @@ Brevo envoyés à la compta (`donnees.md`) pour répondre aux questions « BL pa
 le message (dicté ou écrit) va dans `signalements` (qui, rôle, page, texte, contexte technique, statut
 `nouveau` → `transmis`) ; la fonction Edge `signalement-recu` prévient Élodie par e-mail. Canal séparé des alertes équipe.
 
-**Prévenir tous les clients** (section `PRÉVENIR TOUS LES CLIENTS`, décision d'Élodie du 22/12/2026) : encadré sur la
-page Légumes des encadrantes. Atika ou Amélie écrivent un objet et un message → table `messages_clients` → fonction Edge
-`message-clients` : un e-mail par client (externes avec adresse) + notification aux téléphones clients (`role` vide).
-RLS : seules Atika/Amélie, envoi immédiat, 5 messages max sur 7 jours. Messages programmés (`envoyer_a` futur) :
-envoyés par pg_cron (`messages-clients-programmes`, toutes les 10 min) ; `preparer_semaine` recopie la dernière liste
-de légumes si la semaine n'en a pas.
+**Message à tous les clients** (décision d'Élodie du 22/12/2026) : **pas d'encadré dans l'appli**. Atika ou Amélie le
+demandent au Claude de dépannage (sur les jetons qu'Élodie leur accorde) : il montre d'abord le brouillon, puis, une fois
+validé, renvoie le statut `message_envoye` ; `scripts/signalement_conversation.py` l'insère dans `messages_clients` (clé
+service, 5 messages max sur 7 jours, refusé pour tout autre rôle) → fonction Edge `message-clients` : un e-mail par
+client (externes avec adresse) + notification aux téléphones clients (`role` vide). L'appli ne peut pas écrire dans
+`messages_clients`. Messages programmés (`envoyer_a` futur) : pg_cron `messages-clients-programmes` (toutes les 10 min) ;
+`preparer_semaine` recopie la dernière liste de légumes si la semaine n'en a pas.
 
 **Fermetures** (table `fermetures`, section `FERMETURES`) : aucun jour de livraison entre `debut_livraison` et
 `fin_livraison` (filtré dans l'appli + refusé en base par le trigger `refuser_commande_pendant_fermeture`) ; côté client,
