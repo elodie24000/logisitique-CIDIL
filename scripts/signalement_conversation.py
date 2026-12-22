@@ -11,6 +11,7 @@ le JavaScript doit se compiler, et le point de sauvegarde (tag avant-signalement
 Sinon, le correctif part sur une branche à part et Élodie décide.
 """
 import ast, json, os, re, subprocess, sys, urllib.parse, urllib.request
+from datetime import datetime, timedelta
 
 DEPOT = os.environ.get('GITHUB_REPOSITORY', 'elodie24000/logisitique-CIDIL')
 ISSUE = int(os.environ['ISSUE'])
@@ -228,11 +229,34 @@ def publier():
             except Exception as e:
                 print('pages/builds :', e)
 
+    # Message à tous les clients demandé par Atika / Amélie et validé dans la conversation
+    if statut == 'message_envoye':
+        mc = rep.get('message_clients') or {}
+        sig = (http('GET', f'{SUPA_URL}/rest/v1/signalements?id=eq.{sid}&select=qui,role', supa) or [{}])[0]
+        semaine = http('GET', f'{SUPA_URL}/rest/v1/messages_clients?select=id&auteur=in.(Atika,Am%C3%A9lie)'
+                       f'&created_at=gte.{(datetime.utcnow() - timedelta(days=7)).isoformat()}Z', supa) or []
+        sujet_mc, texte_mc = (mc.get('sujet') or '').strip(), (mc.get('texte') or '').strip()
+        if sig.get('role') != 'encadrant' or sig.get('qui') not in ('Atika', 'Amélie'):
+            statut, note = 'pour_elodie', 'Message aux clients refusé : seules Atika et Amélie peuvent le demander.'
+            reponse = "Je ne peux pas envoyer de message aux clients pour toi : seules Atika et Amélie le peuvent. Élodie est prévenue."
+        elif len(semaine) >= 5:
+            statut, note = 'pour_elodie', 'Message aux clients refusé : 5 messages déjà envoyés cette semaine.'
+            reponse = "Tu as déjà envoyé 5 messages aux clients cette semaine : celui-ci n'est pas parti. Élodie est prévenue."
+        elif len(sujet_mc) < 3 or len(texte_mc) < 10:
+            statut, note = 'pour_elodie', 'Message aux clients incomplet : non envoyé.'
+            reponse = "Je n'ai pas pu envoyer le message aux clients (texte incomplet). Élodie est prévenue."
+        else:
+            http('POST', f'{SUPA_URL}/rest/v1/messages_clients', supa, {
+                'auteur': sig['qui'], 'sujet': sujet_mc[:150], 'texte': texte_mc[:3000],
+                'texte_notification': (mc.get('notification') or '').strip()[:180] or None})
+            note = f'Message « {sujet_mc} » envoyé à tous les clients (e-mail + notification).'
+            resume = resume + '\n\n' + note
+
     # Réponse dans l'encadré de l'appli
     http('POST', f'{SUPA_URL}/rest/v1/signalement_messages', supa,
          {'signalement_id': sid, 'auteur': 'Claude', 'texte': reponse[:4000]})
     etat = {'corrige': 'corrige' if publie else 'pour_elodie', 'question': 'repondu',
-            'rien_a_corriger': 'repondu'}.get(statut, 'pour_elodie')
+            'rien_a_corriger': 'repondu', 'message_envoye': 'repondu'}.get(statut, 'pour_elodie')
     http('PATCH', f'{SUPA_URL}/rest/v1/signalements?id=eq.{sid}', supa, {'statut': etat})
 
     # Trace sur la fiche GitHub

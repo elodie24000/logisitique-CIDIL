@@ -94,8 +94,20 @@ jobs:
                (statut « pour_elodie »). Si ce n'est pas un bug (fonctionnement voulu, simple question
                d'utilisation), explique simplement (statut « rien_a_corriger »).
 
+            6. Message à TOUS les clients (e-mail + notification) : permis UNIQUEMENT si la demande vient
+               d'Atika ou d'Amélie (jamais de Mélanie ni d'un autre rôle), et pour tous les clients à la fois.
+               a) Rédige d'abord le message (objet, texte, notification courte de 180 caractères au plus) et
+                  montre-le en entier dans « reponse » en demandant « Je l'envoie ? » (statut « question »).
+               b) Seulement si son DERNIER message valide clairement ce brouillon (« oui », « envoie »…),
+                  renvoie statut « message_envoye » et remplis « message_clients » avec EXACTEMENT le texte
+                  validé (corrections demandées comprises). Sinon, corrige le brouillon et redemande.
+               Ne promets aucune date, fermeture ou règle que tu n'as pas vérifiée dans le code ou les données.
+               Texte : vouvoiement des clients, paragraphes séparés par une ligne vide, **gras** permis,
+               signé « L'équipe du CIDIL Maraîchage ». Ne modifie aucun fichier dans ce cas.
+
             Ta réponse finale (format JSON imposé) :
-            - statut : corrige | question | pour_elodie | rien_a_corriger
+            - statut : corrige | question | pour_elodie | rien_a_corriger | message_envoye
+            - message_clients : { sujet, texte, notification } seulement avec le statut « message_envoye ».
             - reponse : ce que la personne lira dans l'appli. Tutoie-la par son prénom, phrases courtes,
               sans aucun jargon technique, 2 à 5 phrases. Si c'est corrigé : dis ce qui n'allait pas, que
               c'est réparé, et qu'il faut fermer complètement l'appli puis la rouvrir dans 2 minutes.
@@ -106,7 +118,7 @@ jobs:
             --max-turns 40
             --allowedTools "Read,Edit,Write,Glob,Grep"
             --disallowedTools "Bash"
-            --json-schema '{"type":"object","properties":{"statut":{"type":"string","enum":["corrige","question","pour_elodie","rien_a_corriger"]},"reponse":{"type":"string"},"resume_elodie":{"type":"string"},"message_commit":{"type":"string"}},"required":["statut","reponse","resume_elodie"]}'
+            --json-schema '{"type":"object","properties":{"statut":{"type":"string","enum":["corrige","question","pour_elodie","rien_a_corriger","message_envoye"]},"message_clients":{"type":"object","properties":{"sujet":{"type":"string"},"texte":{"type":"string"},"notification":{"type":"string"}}},"reponse":{"type":"string"},"resume_elodie":{"type":"string"},"message_commit":{"type":"string"}},"required":["statut","reponse","resume_elodie"]}'
 
       - name: Vérifier, publier et répondre
         if: always() && steps.conv.outcome == 'success'

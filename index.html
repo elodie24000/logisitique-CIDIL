@@ -844,9 +844,6 @@ html,body{height:100%;font-family:'DM Sans',sans-serif;font-size:15px;background
       <!-- Déclarer un problème (encadrantes) : rempli par initEncadreProbleme() -->
       <div class="add-form" id="probleme-carte" style="margin-bottom:20px;"></div>
 
-      <!-- Prévenir tous les clients (encadrantes) : rempli par initMessageClients() -->
-      <div class="add-form" id="message-clients-carte" style="margin-bottom:20px;"></div>
-
       <!-- Liste de la semaine EN PREMIER -->
       <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
         <span>Légumes cette semaine</span>
@@ -1393,68 +1390,6 @@ function joursImposes(c) {
 
 // Retire les jours dont la commande est fermée : mardi ferme le lundi 9h, mercredi le mardi 9h, jeudi le mercredi 9h
 // (pas de délai pour Boutique/Labo, ni pour les clients marqués "sans_delai")
-// ══════ PRÉVENIR TOUS LES CLIENTS (encadrantes) ══════
-// Atika et Amélie écrivent un message : il part par e-mail à chaque client qui a une adresse, et en
-// notification sur les téléphones des clients abonnés (fonction Edge message-clients, table messages_clients).
-// La base n'accepte que Atika / Amélie, et 5 messages au plus sur 7 jours. Décision d'Élodie du 22/12/2026.
-function initMessageClients() {
-  const boite = document.getElementById('message-clients-carte');
-  if (!boite) return;
-  if (currentRole !== 'encadrant') { boite.style.display = 'none'; return; }
-  boite.style.display = '';
-  const nb = clients.filter(c => c.cat !== 'Interne' && /\S+@\S+\.\S+/.test(c.email || '')).length;
-  if (!boite.dataset.pret) {
-    boite.innerHTML = `<div class="add-form-title" style="display:flex;align-items:center;gap:8px;">✉️ Prévenir tous les clients</div>
-      <div style="font-size:13px;color:var(--tm);margin:8px 0 10px;">Le message part <b>par e-mail</b> à chaque client (<span class="mc-nb"></span> adresses) et <b>en notification</b> sur les téléphones des clients abonnés. Ex. : fermeture, changement de jour de livraison, nouveau légume.</div>
-      <input class="finput mc-sujet" maxlength="150" placeholder="Objet (ex. : Fermeture de fin d'année)" style="width:100%;margin-bottom:8px;font-family:'DM Sans',sans-serif;">
-      <textarea class="finput mc-texte" maxlength="3000" placeholder="Votre message aux clients…" style="width:100%;min-height:110px;resize:vertical;font-family:'DM Sans',sans-serif;"></textarea>
-      <div class="mc-erreur" style="color:#b23b3b;font-size:13px;margin-top:6px;"></div>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <button type="button" class="mc-envoyer" style="flex:2;padding:13px 10px;border:none;border-radius:12px;background:linear-gradient(135deg,#40916c,#2d6a4f);color:#fff;font:500 15px 'DM Sans',sans-serif;cursor:pointer;">Envoyer à tous les clients</button>
-        <button type="button" class="mc-annuler" style="flex:1;padding:13px 10px;border:none;border-radius:12px;background:#eef2ef;color:var(--tm);font:500 15px 'DM Sans',sans-serif;cursor:pointer;">Annuler</button>
-      </div>
-      <div class="mc-historique" style="margin-top:12px;"></div>`;
-    const sujet = boite.querySelector('.mc-sujet'), texte = boite.querySelector('.mc-texte'), err = boite.querySelector('.mc-erreur');
-    boite.querySelector('.mc-annuler').onclick = () => { sujet.value = ''; texte.value = ''; err.textContent = ''; };
-    boite.querySelector('.mc-envoyer').onclick = async ev => {
-      err.textContent = '';
-      const s = sujet.value.trim(), t = texte.value.trim();
-      if (s.length < 3) { err.textContent = 'Écris un objet.'; sujet.focus(); return; }
-      if (t.length < 10) { err.textContent = 'Écris le message.'; texte.focus(); return; }
-      const qui = quiEncadrant();
-      if (!qui) { err.textContent = 'Choisis d\'abord qui tu es (touche ton prénom en haut).'; return; }
-      if (!confirm(`Envoyer ce message à tous les clients ?\n\n« ${s} »\n\nIl partira tout de suite par e-mail (${boite.querySelector('.mc-nb').textContent} adresses) et en notification. On ne peut pas l'annuler.`)) return;
-      const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Envoi…';
-      try {
-        await sbPost('messages_clients', { auteur: qui, sujet: s, texte: t });
-        sujet.value = ''; texte.value = '';
-        showToast('✅ Message envoyé aux clients');
-        setTimeout(() => chargerHistoriqueMessagesClients(boite), 4000);
-      } catch(e) {
-        console.error('message clients', e);
-        err.textContent = /row-level security/i.test(String(e)) ? 'Envoi refusé : 5 messages au plus par semaine. Demande à Élodie si besoin.' : 'L\'envoi a échoué, réessaie dans un instant.';
-      }
-      btn.disabled = false; btn.textContent = 'Envoyer à tous les clients';
-    };
-    boite.dataset.pret = '1';
-  }
-  boite.querySelector('.mc-nb').textContent = nb;
-  chargerHistoriqueMessagesClients(boite);
-}
-async function chargerHistoriqueMessagesClients(boite) {
-  const zone = boite.querySelector('.mc-historique');
-  try {
-    const rows = await sbGet('messages_clients', 'select=created_at,envoyer_a,auteur,sujet,statut,nb_emails,nb_push&order=created_at.desc&limit=4');
-    if (!rows.length) { zone.innerHTML = ''; return; }
-    const etat = r => r.statut === 'envoye' ? `✅ envoyé (${r.nb_emails ?? 0} e-mails, ${r.nb_push ?? 0} notif.)`
-      : r.statut === 'echec' ? '⚠️ échec, Élodie est prévenue'
-      : new Date(r.envoyer_a) > new Date() ? '🕒 prévu le ' + new Date(r.envoyer_a).toLocaleString('fr-FR', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'})
-      : '⏳ en cours d\'envoi';
-    zone.innerHTML = '<div style="font-size:12px;font-weight:500;color:var(--tm);border-top:1px solid var(--bd);padding-top:10px;">Derniers messages aux clients</div>' +
-      rows.map(r => `<div style="font-size:13px;margin-top:6px;"><b>${echapperHtml(r.sujet)}</b><br><span style="color:var(--tl);font-size:12px;">${echapperHtml(r.auteur)} · ${heureRelative(r.created_at)} · ${etat(r)}</span></div>`).join('');
-  } catch(e) { console.error('historique messages clients', e); }
-}
-
 // ══════ FERMETURES (vacances) ══════
 // Table fermetures : aucun jour de livraison entre debut_livraison et fin_livraison (la base refuse aussi
 // ces commandes). Côté client, avant commandes_reouvrent_a, aucun jour après la fermeture non plus
@@ -2166,7 +2101,7 @@ function showPage(id) {
 
 function initPage(id) {
   if (id==='tournee') { loadVeggies().then(()=>loadCommandes()).then(()=>renderTournee()); }
-  if (id==='legumes') { loadCatalogue(); loadVeggies(); majBannierePushEncadrant(); verifierAbonnementEquipe().then(majBannierePushEncadrant); initMessageClients(); }
+  if (id==='legumes') { loadCatalogue(); loadVeggies(); majBannierePushEncadrant(); verifierAbonnementEquipe().then(majBannierePushEncadrant); }
   if (id==='commandes') {
     const saisie = document.getElementById('cmd-saisie-wrap');
     if (saisie) saisie.style.display = currentRole === 'gestionnaire' ? 'none' : '';
